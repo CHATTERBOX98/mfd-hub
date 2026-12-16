@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MFD Hub - Setup</title>
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="setup.css">
+</head>
+<body>
+<header id="top">
+  <h1>MFD HUB <span>SETUP</span></h1>
+  <span id="hub-status">connecting&hellip;</span>
+</header>
+
+<main>
+  <div id="remote-warning" class="banner" hidden>
+    You're viewing setup from another device. Changes can only be saved on the PC running the hub
+    (open <b>http://localhost:8080/setup</b> there).
+  </div>
+
+  <section class="card">
+    <h2><span class="step">1</span> This hub</h2>
+    <dl class="info">
+      <dt>Screens connect to</dt><dd id="hub-urls">&hellip;</dd>
+      <dt>Game data in (for the mod)</dt>
+      <dd>UDP <code id="udp-in">127.0.0.1:49098</code> &nbsp;or&nbsp; HTTP POST <code id="http-in">http://127.0.0.1:8080/api/data</code><br>
+          <small>One JSON object per update, e.g. <code>{"hdg":274,"ias":112,"alt":1520}</code></small></dd>
+    </dl>
+    <div class="row">
+      <label>Callsign <small>(shown on every MFD, optional)</small>
+        <input id="callsign" maxlength="24" placeholder="e.g. CHATTERBOX 9-8" autocomplete="off"></label>
+      <label class="check"><input type="checkbox" id="open-premade"> Open pre-made MFD screens when the hub starts</label>
+    </div>
+    <div class="row">
+      <label>Music helper <small>(optional: full path of <code>spotify_ptt_helper.py</code> &mdash; adds the MUS page)</small>
+        <input id="music-helper" maxlength="400" placeholder="e.g. C:\Users\you\...\spotify_ptt_helper.py" autocomplete="off" spellcheck="false"></label>
+      <label class="check"><input type="checkbox" id="music-autostart"> Start the music helper with the hub, and restart it if it stops</label>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2><span class="step">2</span> Your MFD screens</h2>
+    <p>Add one entry for each screen you want to use as an MFD.</p>
+    <div class="add-row">
+      <button data-add="premade"><b>+ Pre-made MFD</b><small>WINWING &middot; MOZA &middot; Thrustmaster Cougar &middot; any monitor + button box</small></button>
+      <button data-add="pi"><b>+ Raspberry Pi screen</b><small>a Pi's main or second screen, or another Pi</small></button>
+      <button data-add="mobile"><b>+ Phone / tablet</b><small>any browser on your home network</small></button>
+    </div>
+    <div id="displays"></div>
+    <p id="no-displays" class="muted">No screens yet &mdash; add one above.</p>
+  </section>
+
+  <div id="savebar">
+    <span id="save-msg"></span>
+    <button id="btn-launch">Open pre-made screens</button>
+    <button id="btn-save" class="primary">Save</button>
+  </div>
+</main>
+<script src="setup.js"></script>
+</body>
+</html>

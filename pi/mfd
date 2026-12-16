@@ -1,0 +1,109 @@
+#!/bin/bash
+# =====================================================================
+#  mfd  -  control this Pi's MFD screen(s) from a command window (SSH).
+#  Type "mfd" on its own for the list of commands.
+# =====================================================================
+CONF=/opt/mfd/screens.conf
+LOGF="$HOME/.cache/mfd-kiosk.log"
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+PAUSE_FLAG="$XDG_RUNTIME_DIR/mfd-kiosk-paused"
+
+conf_get() { grep -E "^$1=" "$CONF" 2>/dev/null | tail -n1 | cut -d= -f2-; }
+conf_set() {  # conf_set KEY VALUE  (needs sudo: file belongs to root)
+  if grep -qE "^$1=" "$CONF" 2>/dev/null; then sudo sed -i "s|^$1=.*|$1=$2|" "$CONF"
+  else echo "$1=$2" | sudo tee -a "$CONF" >/dev/null; fi
+}
+
+# The desktop session's environment, so commands work from SSH too.
+session_env() {
+  local pid sock
+  pid="$(pgrep -u "$(id -u)" -x labwc | head -n1)"
+  export LABWC_PID="${LABWC_PID:-$pid}"
+  if [[ -z $WAYLAND_DISPLAY ]]; then
+    sock="$(find "$XDG_RUNTIME_DIR" -maxdepth 1 -name 'wayland-[0-9]' 2>/dev/null | sort | head -n1)"
+    [[ -n $sock ]] && export WAYLAND_DISPLAY="${sock##*/}"
+  fi
+}
+
+browsers() { pgrep -u "$(id -u)" -f -- '--user-data-dir=.*/mfd-chromium' ; }
+close_browsers() { pkill -u "$(id -u)" -f -- '--user-data-dir=.*/mfd-chromium' 2>/dev/null; }
+
+restart_kiosk() {
+  session_env
+  pkill -u "$(id -u)" -f '/opt/mfd/kiosk.sh' 2>/dev/null
+  close_browsers
+  sleep 1
+  mkdir -p "$(dirname "$LOGF")"
+  nohup setsid /opt/mfd/kiosk.sh >>"$LOGF" 2>&1 < /dev/null &
+  echo "MFD display restarting (a few seconds)."
+}
+
+hub_post() {  # hub_post <path>
+  python3 - "$(conf_get HUB)$1" <<'EOF'
+import sys, urllib.request
+try:
+    urllib.request.urlopen(urllib.request.Request(sys.argv[1], data=b"{}", method="POST"), timeout=3)
+    print("OK")
+except Exception as e:
+    print("Hub not answering:", e); sys.exit(1)
+EOF
+}
+
+case "${1:-help}" in
+  status)
+    hub="$(conf_get HUB)"
+    printf 'Hub         : %s ' "${hub:-not set}"
+    if [[ -n $hub ]] && python3 -c "import urllib.request,sys; urllib.request.urlopen(sys.argv[1]+'/api/info', timeout=3)" "$hub" 2>/dev/null
+    then echo "(answering)"; else echo "(NOT answering - is the MFD Hub running on the PC?)"; fi
+    printf 'Screen 1    : %s\n' "$(conf_get SCREEN1)"
+    printf 'Screen 2    : %s\n' "$(conf_get SCREEN2 | sed 's/^$/none/')"
+    session_env
+    printf 'Displays    : %s\n' "$(wlr-randr 2>/dev/null | awk '/^[^ ]/{print $1}' | xargs)"
+    if browsers >/dev/null; then b="running ($(browsers | wc -l) processes)"; else b="not running"; fi
+    [[ -e $PAUSE_FLAG ]] && b="$b - PAUSED ('mfd kiosk' resumes)"
+    printf 'MFD browser : %s\n' "$b"
+    printf 'VNC         : %s\n' "$(systemctl is-active wayvnc.service 2>/dev/null)"
+    printf 'IP address  : %s\n' "$(hostname -I)"
+    printf 'Name        : %s.local\n' "$(hostname)"
+    ;;
+  reload)
+    for id in $(conf_get SCREEN1) $(conf_get SCREEN2); do hub_post "/api/reload?d=$id" >/dev/null; done
+    echo "MFD screen(s) reloading." ;;
+  restart) restart_kiosk ;;
+  desktop)
+    touch "$PAUSE_FLAG"; close_browsers
+    echo "MFD paused - the normal desktop is showing. 'mfd kiosk' brings it back." ;;
+  kiosk) rm -f "$PAUSE_FLAG"; echo "MFD resuming (a few seconds)." ;;
+  set-hub)
+    [[ -n $2 ]] || { echo "Usage: mfd set-hub http://<PC IP>:8080"; exit 1; }
+    url="${2%/}"; [[ $url == http* ]] || url="http://$url"; [[ $url =~ :[0-9]+$ ]] || url="$url:8080"
+    conf_set HUB "$url"; echo "Hub set to $url"; restart_kiosk ;;
+  set-screens)
+    [[ -n $2 ]] || { echo "Usage: mfd set-screens <screen-1 id> [<screen-2 id>]   (ids are shown in the hub's setup page)"; exit 1; }
+    conf_set SCREEN1 "$2"; conf_set SCREEN2 "${3:-}"; echo "Screens set: $2 ${3:-}"; restart_kiosk ;;
+  set-outputs)
+    [[ -n $2 ]] || { echo "Usage: mfd set-outputs <output for screen 1> [<output for screen 2>]   (see: mfd outputs; 'auto' = in order)"; exit 1; }
+    conf_set OUTPUT1 "$2"; conf_set OUTPUT2 "${3:-auto}"; restart_kiosk ;;
+  outputs)
+    session_env; wlr-randr 2>/dev/null || echo "No display information (is the desktop running?)" ;;
+  windows)
+    session_env
+    if command -v lswt >/dev/null; then lswt; else echo "lswt not installed (sudo apt install lswt)"; fi ;;
+  logs)
+    tail -n 40 "$LOGF" 2>/dev/null || echo "No display log yet." ;;
+  *)
+    cat <<'EOF'
+mfd status                - hub connection, screens, displays, IP address
+mfd reload                - reload this Pi's MFD screen(s)
+mfd restart               - restart the MFD display
+mfd desktop               - pause the MFD and show the normal desktop
+mfd kiosk                 - bring the MFD back
+mfd set-hub <PC IP>       - change the hub address (e.g. mfd set-hub 192.168.1.50)
+mfd set-screens <id> [id] - which hub screen(s) this Pi shows (main, second)
+mfd set-outputs <a> [b]   - which display each screen uses (see: mfd outputs)
+mfd outputs               - displays connected to this Pi
+mfd windows               - open windows and their ids (troubleshooting)
+mfd logs                  - recent display log
+EOF
+    ;;
+esac

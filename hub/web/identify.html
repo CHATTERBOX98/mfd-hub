@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Monitor</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; color: #39ff6a; font-family: Consolas, monospace;
+               display: grid; place-items: center; text-align: center; }
+  b { font-size: 140px; line-height: 1; display: block; }
+  span { font-size: 22px; color: #1f8a3a; }
+</style>
+</head>
+<body>
+<div><span>MONITOR</span><b id="n">?</b><span id="r"></span></div>
+<script>
+  const p = new URLSearchParams(location.search);
+  document.getElementById("n").textContent = p.get("n") || "?";
+  document.getElementById("r").textContent = p.get("r") || "";
+  setTimeout(() => window.close(), 8000);
+</script>
+</body>
+</html>

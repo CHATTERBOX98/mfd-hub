@@ -1,0 +1,48 @@
+MFD HUB - LICENCE
+Authors: CHATTERBOX 9-8, with Claude (Anthropic's AI assistant)
+Licence version: 1.0 - applies to this release of the MFD Hub.
+
+1. WHAT THIS LICENCE COVERS
+This licence covers the MFD Hub: the hub program, its web pages, and the PC and Raspberry Pi scripts in this repository ("the software").
+- The software contains no third-party models, sounds or images.
+- Software it installs or works with (Python, Raspberry Pi OS, Chromium, Microsoft Edge, wayvnc, TigerVNC and the like) is not part of it and stays under its own licences.
+- Map pictures are made on your own PC from your own game with "!RMWS mapcapture". They are not part of the software and are not included in it.
+- This project is not affiliated with or authorised by Bohemia Interactive a.s. Arma Reforger and Bohemia Interactive are trademarks of Bohemia Interactive a.s.
+
+2. USING THE SOFTWARE
+- You may download, install and use the software for free, on your own PC, Raspberry Pis, phones and tablets, with Arma Reforger and the Radar and Missile Warning System (RMWS) mod, or with any other game or program that sends it data.
+- You may set it up and change its settings for your own screens and controls.
+- You may not monetise the software or anything built from it, directly or indirectly (for example by selling it, charging for access to it or for a download of it, bundling it with a paid product or service, or using it to sell perks, priority or other rewards for money), or use it commercially.
+- Do not re-upload or mirror unchanged copies of the software elsewhere. Link to this repository instead, so people get the latest version. Your own changed versions are covered by section 3.
+- GitHub's Terms of Service let other GitHub users view and fork this repository on GitHub. Nothing in this licence removes that. Outside GitHub, the rules in this licence apply.
+
+3. BUILDING ON THE WORK
+You may read the code and learn from it, change it, build on it, use parts of it in your own projects, and publish what you make, provided that:
+a) you credit the original work in your readme or description and in your project's credits or licence file, with a link to this repository. For example:
+   "Based on the MFD Hub by CHATTERBOX 9-8, made with Claude (Anthropic) - <link to this repository>";
+b) you do not claim the software, or the parts of it you used, as your own work. Your own changes and additions are yours; say which parts came from here and that you changed them;
+c) you do not present your version as the original MFD Hub, or as made or endorsed by me;
+d) your project is free and non-commercial (section 2);
+e) anything you publish that contains code, page designs or scripts from here carries these same conditions (credit, free and non-commercial, section 5), so they also apply to anyone who builds on your version. Include this licence, or a link to it, with your project;
+f) you do not give, license or make your version available to WCS (section 5).
+You may also suggest changes through issues or pull requests on this repository. By sending a pull request you agree that I may use, change and include your contribution in the software, under this licence.
+
+4. THE CODE
+- The original code, page designs and scripts of the software were made by CHATTERBOX 9-8 with Claude, and remain mine. Building on them under section 3 gives you no ownership of them; you keep the rights in your own changes and additions.
+- Copying code from here without crediting us, or claiming it as your own work, is a breach of this licence and is not permitted.
+
+5. EXCLUDED
+- WCS (the WCS mod team and its mods) is refused access to this version and every version of the MFD Hub and of all my mods. Section 3 does not apply to WCS. WCS may not use, install, run, edit, build on, depend on, include, or make anything from any part of them.
+
+6. GENERAL
+- The software is provided as is, with no warranty. I am not responsible for problems it causes with your PC, network, Raspberry Pi, screens, other software, games or saves.
+- The setup scripts change your system as described in the README (they install Python, add a Windows Firewall rule, and set up a Raspberry Pi as an MFD screen). You run them at your own risk.
+- Using the software puts no obligation on me to update it or fix issues at your request.
+- Anything not permitted in this licence needs my permission first - ask through the ticketing system in my Discord: https://discord.gg/sdQYmhNSUz
+- I reserve the right to refuse anyone access to the software and my mods, use of them, and permission to build on them, for any reason, which I have no obligation to give to anyone, on request or otherwise.
+- While I will engage with people and explain why I am refusing them, I have no obligation to engage or explain immediately, at your behest or beck and call, or at all.
+- I may change this licence for future versions. Each release is covered by the licence version shipped with it.
+
+7. IN SHORT
+Use it, learn from it, change it and build on it, for free, and publish what you make. Credit with a link back here, don't claim it as your own work, keep it free and pass the same conditions on. Don't re-upload unchanged copies - link here instead. Suggestions and pull requests are welcome. WCS is excluded.
+I want people to use this, learn and grow the community, but to do so respectfully, kindly and graciously. Manners cost you nothing, and being a c*nt is an active choice. Don't be one.

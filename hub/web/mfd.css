@@ -1,0 +1,198 @@
+/* MFD display page - same look as CB98 MFD: amber on black, Bahnschrift (NVG = CB98's night green) */
+:root {
+  --fg: #e8a000;  --fg-dim: #8c6200;  --warn: #ff7a1a;  --alert: #ff3b30;
+  --bg: #000;  --bezel: #121314;  --osb: #1d1f21;  --sym: 1;
+}
+body.nvg { --fg: #3f9a4e; --fg-dim: #24572c; --warn: #b88a2a; }
+
+* { box-sizing: border-box; }
+html, body {
+  margin: 0; height: 100%; background: var(--bezel); color: var(--fg);
+  font-family: "Bahnschrift", "Roboto Condensed", "Liberation Sans Narrow", "Arial Narrow", "DejaVu Sans", sans-serif;
+  user-select: none; -webkit-user-select: none; touch-action: manipulation; overflow: hidden;
+}
+body.touch { cursor: none; }
+
+/* ---- bezel: 20 OSBs around the screen (OSB 1 = top-left, clockwise) ---- */
+#bezel {
+  height: 100vh; height: 100dvh; width: 100vw; display: grid; gap: 1vmin; padding: 1vmin;
+  grid-template-columns: 9vw 1fr 9vw; grid-template-rows: 10vh 1fr 10vh;
+  grid-template-areas: ". top ." "left screen right" ". bottom .";
+}
+#osb-top { grid-area: top; }  #osb-bottom { grid-area: bottom; }
+#osb-left { grid-area: left; } #osb-right { grid-area: right; }
+.osb-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 1.5vw; }
+.osb-col { display: grid; grid-template-rows: repeat(5, 1fr); gap: 1.5vh; }
+.osb {
+  background: var(--osb); color: var(--fg); border: 2px solid #3a4046; border-radius: 6px; padding: 0;
+  font: inherit; font-size: calc(min(3.2vh, 2.4vw) * var(--sym)); font-weight: bold; letter-spacing: 0.08em; overflow: hidden;
+}
+.osb:empty { opacity: 0.35; }
+.osb.active { border-color: var(--fg); box-shadow: inset 0 0 1.2vh color-mix(in srgb, var(--fg) 25%, transparent); }
+.osb.flash { background: color-mix(in srgb, var(--fg) 30%, #000); }
+
+#screen {
+  grid-area: screen; position: relative; background: var(--bg); border: 3px solid #2b3035; border-radius: 10px;
+  text-shadow: var(--text-edge, none);   /* hub 2.6: the game's "Symbol outline" on GAME colours */
+  display: flex; flex-direction: column; overflow: hidden; min-height: 0;
+}
+
+/* ---- physical bezel (pre-made MFD): whole window is the screen, labels at the edges ---- */
+body.physical { background: #000; cursor: none; }
+body.physical #bezel { gap: 0; padding: 0.5vmin; grid-template-columns: 11vw 1fr 11vw; grid-template-rows: 8vh 1fr 8vh; }
+/* labels sit next to the bezel buttons; the page's own button is boxed, a pressed one flashes filled (as CB98 MFD) */
+body.physical .osb { background: none; border: 2px solid transparent; border-radius: 0; font-size: calc(2.7vh * var(--sym));
+                     width: auto; height: auto; align-self: center; padding: 0.3vh 0.6vw; }
+body.physical .osb-row .osb { justify-self: center; }
+body.physical #osb-left .osb { justify-self: start; }
+body.physical #osb-right .osb { justify-self: end; }
+body.physical .osb.active { box-shadow: none; border-color: var(--fg); }
+body.physical .osb.flash { background: var(--fg); color: #000; }
+body.physical .osb:empty { opacity: 1; }
+body.physical #osb-left .osb { text-align: left; }
+body.physical #osb-right .osb { text-align: right; }
+body.physical #screen { border: 0; border-radius: 0; }
+
+/* ---- header ---- */
+#hdr {
+  display: grid; grid-template-columns: 1fr auto 1fr auto; gap: 2vw; align-items: center;
+  padding: 0.8vh 1.5vw; border-bottom: 1px solid var(--fg-dim); font-size: calc(min(2.6vh, 2.2vw) * var(--sym)); white-space: nowrap;
+}
+#page-title { font-weight: bold; letter-spacing: 0.3em; }
+#pnl-chip { display: none; }   /* hub 2.5: shown on phones held upright (no side OSB with PANEL) */
+#link { justify-self: end; font-weight: bold; padding: 0 0.8vw; border: 1px solid currentColor; }
+#link.ok { color: var(--fg); }
+#link.nolink { color: var(--warn); animation: blink 1s steps(2) infinite; }
+@keyframes blink { 50% { opacity: 0.35; } }
+
+.page { flex: 1; display: flex; padding: 2vh 2vw; min-height: 0; }
+.page[hidden] { display: none; }
+
+/* NAV: live map */
+#page-nav { padding: 0; }
+#map, #radar { width: 100%; height: 100%; display: block; }
+
+/* INS: readouts, false horizon + compass (side by side when wide, stacked when tall) */
+#page-ins .side { width: 20%; display: flex; flex-direction: column; justify-content: center; gap: 3vh; }
+#page-ins .centre { flex: 1; min-width: 0; min-height: 0; container-type: size; }
+.gauges { width: 100%; height: 100%; display: flex; gap: 1vmin; }
+.gauges canvas { flex: 1; min-width: 0; min-height: 0; display: block; }
+@container (max-aspect-ratio: 1/1) { .gauges { flex-direction: column; } }
+.readout { display: grid; border: 1px solid var(--fg-dim); padding: 1vh 1vw; }
+.readout label { font-size: calc(2.2vh * var(--sym)); color: var(--fg-dim); }
+.readout b { font-size: calc(min(6vh, 5vw) * var(--sym)); line-height: 1.1; }
+.readout small { font-size: calc(1.8vh * var(--sym)); color: var(--fg-dim); }
+.side.right .readout { text-align: right; }
+
+/* ENG */
+.bars { flex: 1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4vw; padding: 0 4vw; }
+.bar { position: relative; border: 2px solid var(--fg-dim); display: flex; flex-direction: column;
+       justify-content: flex-end; align-items: center; padding-bottom: 1vh; }
+.bar .fill { position: absolute; left: 0; right: 0; bottom: 0; height: 0%; background: color-mix(in srgb, var(--fg) 22%, transparent);
+             border-top: 3px solid var(--fg); transition: height 0.1s linear; }
+.bar.warn .fill { border-top-color: var(--warn); background: rgba(255, 176, 0, 0.22); }
+.bar label, .bar b, .bar small { position: relative; }
+.bar label { font-size: 2.4vh; color: var(--fg-dim); }
+.bar b { font-size: min(5vh, 4vw); }
+.bar small { font-size: 1.8vh; color: var(--fg-dim); }
+
+/* WPN / SYS / picker */
+.msg { margin: auto; font-size: 4vh; color: var(--fg-dim); letter-spacing: 0.2em; }
+#page-wpn, #page-sys { flex-direction: column; gap: 2vh; }
+table.kv { border-collapse: collapse; font-size: min(2.8vh, 3vw); }
+table.kv td { padding: 0.5vh 2vw 0.5vh 0; }
+table.kv td:first-child { color: var(--fg-dim); width: 30%; }
+#raw { flex: 1; margin: 0; overflow: hidden; font-size: 1.9vh; color: var(--fg-dim); border-top: 1px solid var(--fg-dim); padding-top: 1vh; white-space: pre-wrap; }
+#pick-box { margin: auto; text-align: center; max-width: 90%; }
+#pick-box h1 { font-size: 3.5vh; letter-spacing: 0.2em; }
+#pick-list { display: flex; flex-wrap: wrap; gap: 2vh; justify-content: center; margin: 3vh 0; }
+#pick-list a { color: var(--fg); border: 2px solid var(--fg-dim); padding: 2vh 3vw; text-decoration: none; font-size: 3vh; font-weight: bold; }
+#pick-help { color: var(--fg-dim); font-size: 2.2vh; }
+
+/* MUS */
+#page-mus { flex-direction: column; align-items: center; gap: 1.4vh; text-align: center; }
+#mus-status { font-size: min(3.4vh, 3vw); font-weight: bold; letter-spacing: 0.2em; }
+#mus-status.warn { color: var(--warn); }
+#mus-status.alert { color: var(--alert); }
+#mus-status.dim { color: var(--fg-dim); }
+#mus-song { font-size: min(6vh, 4.6vw); font-weight: bold; line-height: 1.15; max-width: 100%; overflow-wrap: anywhere; }
+#mus-artist { font-size: min(3.4vh, 3vw); color: var(--fg-dim); }
+.mus-levels { width: 100%; display: grid; gap: 1.6vh; margin-top: auto; }
+.mus-level { display: grid; grid-template-columns: 11ch 1fr 6ch; align-items: center; gap: 2vw; font-size: min(2.8vh, 2.4vw); }
+.mus-level label { color: var(--fg-dim); text-align: left; }
+.mus-level .track { height: 2.4vh; border: 1px solid var(--fg-dim); position: relative; }
+.mus-level .fill { position: absolute; top: 0; bottom: 0; left: 0; width: 0%; background: var(--fg); }
+.mus-level b { text-align: right; }
+#mus-hint { font-size: min(2.1vh, 1.9vw); color: var(--fg-dim); }
+#mus-settings { display: grid; gap: 0.5vh; margin-top: auto; font-size: min(2.1vh, 1.9vw); color: var(--fg-dim); }
+#mus-touch { display: none; }
+
+/* music row at the bottom of the screen */
+#mus-bar { border-top: 1px solid var(--fg-dim); padding: 0.5vh 0 0.7vh; font-size: min(2.4vh, 2.1vw); }
+#mus-bar[hidden], #mus-strip[hidden], #mus-lv[hidden] { display: none; }
+#mus-strip { text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 2vw; }
+#mus-strip.paused { color: var(--fg-dim); }
+#mus-lv { display: grid; grid-template-columns: 2fr 1fr 2fr; text-align: center; color: var(--fg-dim); font-weight: bold; }
+
+#edges { position: fixed; inset: 0; border: 3px solid #ff3030; pointer-events: none; z-index: 10;
+          display: flex; align-items: flex-start; justify-content: center; }
+#edges[hidden] { display: none; }
+#edges span { margin-top: 18vh; background: #000; color: #ff6060; font-weight: bold; font-size: 2.4vh; padding: 0.5vh 1vw; }
+/* (the frame is placed at the margin by mfd.js) */
+
+/* rocker labels (pre-made bezels only), inside the edge margin like the rest */
+#bezel { position: relative; --ml: 0px; --mt: 0px; --mr: 0px; --mb: 0px; }
+.rock { display: none; position: absolute; z-index: 2; color: var(--fg); font-weight: bold; line-height: 1.7;
+        font-size: calc(2vh * var(--sym)); opacity: 0.85; }
+body.physical .rock { display: block; }
+.rock div.flash { background: var(--fg); color: #000; }
+#rock-tl { left: calc(var(--ml) + 0.8vw); top: calc(var(--mt) + 2.5vh); }
+#rock-tr { right: calc(var(--mr) + 0.8vw); top: calc(var(--mt) + 2.5vh); text-align: right; }
+#rock-bl { left: calc(var(--ml) + 0.8vw); bottom: calc(var(--mb) + 2.5vh); }
+#rock-br { right: calc(var(--mr) + 0.8vw); bottom: calc(var(--mb) + 2.5vh); text-align: right; }
+body.physical #osb-top, body.physical #osb-bottom { padding: 0 7vw; }
+
+/* brightness knob turned fully down: screen off */
+#off { position: fixed; inset: 0; background: #000; z-index: 30; }
+#off[hidden] { display: none; }
+
+#standby { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center;
+           justify-content: center; gap: 2vh; background: #000; color: var(--fg-dim); font-size: 6vh; letter-spacing: 0.3em; }
+#standby small { font-size: 2.4vh; letter-spacing: 0.15em; text-align: center; }
+#standby[hidden] { display: none; }
+#dmg-table[hidden], #eng-bars[hidden] { display: none; }
+#dmg-table { align-self: start; }
+#dmg-table td:last-child { text-align: right; }
+#dmg-table tr.warn td { color: var(--alert); }
+
+#offline { position: absolute; inset: auto 0 0 0; text-align: center; padding: 1vh; background: var(--alert);
+           color: #000; font-weight: bold; font-size: 2.6vh; }
+
+/* ---- phones in portrait: drop the side OSB columns, stack the NAV readouts ----
+   (clearly taller than wide only: a square pre-made MFD such as the MOZA keeps its side buttons) */
+@media (max-aspect-ratio: 4/5) {
+  #bezel { grid-template-columns: 0 1fr 0; grid-template-rows: 8vh 1fr 8vh; gap: 1vmin 0; }
+  #osb-left, #osb-right { display: none; }
+  #hdr { grid-template-columns: 1fr auto auto 1fr auto; }
+  #pnl-chip:not([hidden]) { display: inline-block; background: var(--osb); color: var(--fg); border: 2px solid var(--fg-dim);
+                            border-radius: 5px; font: inherit; font-weight: bold; padding: 0.5vh 2.5vw; }
+  .osb { font-size: 4vw; }
+  #hdr { font-size: 3.4vw; gap: 2vw; }
+  #page-ins { flex-direction: column; gap: 1.5vh; }
+  #page-ins .side { width: 100%; flex-direction: row; gap: 2vw; }
+  #page-ins .side .readout { flex: 1; }
+  .readout b { font-size: 7vw; }
+  .readout label, .readout small { font-size: 3vw; }
+  .bars { gap: 3vw; padding: 0; }
+  .bar b { font-size: 6vw; }
+  .bar label, .bar small { font-size: 3vw; }
+  table.kv { font-size: 3.6vw; }
+  #mus-song { font-size: 7vw; }
+  #mus-artist, #mus-status { font-size: 4vw; }
+  .mus-level { font-size: 3.4vw; }
+  #mus-hint, #mus-settings, #mus-bar { font-size: 3vw; }
+  #mus-touch { display: grid; grid-template-columns: 1fr 1.4fr 1fr; gap: 3vw; width: 100%; }
+  #mus-touch button { background: var(--osb); color: var(--fg); border: 2px solid #3a4046; border-radius: 6px;
+                      font: inherit; font-size: 4.4vw; font-weight: bold; padding: 2.2vh 0; }
+  #mus-settings span { border: 1px solid var(--fg-dim); padding: 1.2vh 2vw; }
+}

@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg">
+<title>MFD</title>
+<link rel="stylesheet" href="mfd.css">
+<link rel="stylesheet" href="panel.css">
+</head>
+<body>
+<div id="bezel">
+  <!-- rocker labels in the corners (pre-made bezels): 22/21 DAY-NGT, 24/23 SYM, 26/25 GAIN, 28/27 CONT -->
+  <div class="rock" id="rock-tl"></div><div class="rock" id="rock-tr"></div>
+  <div class="rock" id="rock-bl"></div><div class="rock" id="rock-br"></div>
+  <div class="osb-row" id="osb-top"></div>
+  <div class="osb-col" id="osb-left"></div>
+  <div id="screen">
+    <header id="hdr">
+      <span id="callsign">MFD</span>
+      <span id="page-title">NAV</span>
+      <button id="pnl-chip" hidden>PANEL</button>
+      <span id="link" class="nolink">NO LINK</span>
+      <span id="clock">--:--:--Z</span>
+    </header>
+
+    <!-- NAV: live map (own position, track, radar contacts) -->
+    <!-- MAP (page id "nav"): live map, own aircraft, track, radar contacts -->
+    <section class="page" id="page-nav">
+      <canvas id="map"></canvas>
+    </section>
+
+    <!-- INS: instrument data and false horizon -->
+    <!-- RADAR: radar scope (rings), heading-up unless N-UP -->
+    <section class="page" id="page-rdr" hidden>
+      <canvas id="radar"></canvas>
+    </section>
+
+    <section class="page" id="page-ins" hidden>
+      <div class="side left">
+        <div class="readout"><label>IAS</label><b id="ias">---</b><small>KT</small></div>
+        <div class="readout"><label>GS</label><b id="gs">---</b><small>KT</small></div>
+      </div>
+      <div class="centre"><div class="gauges"><canvas id="adi"></canvas><canvas id="rose"></canvas></div></div>
+      <div class="side right">
+        <div class="readout"><label>ALT</label><b id="alt">---</b><small>FT</small></div>
+        <div class="readout"><label>V/S</label><b id="vs">---</b><small>FPM</small></div>
+        <div class="readout"><label>RALT</label><b id="ralt">---</b><small>FT</small></div>
+      </div>
+    </section>
+
+    <!-- ENG -->
+    <section class="page" id="page-eng" hidden>
+      <!-- DMG: the aircraft's damage list from RMWS; other games: the engine bars below -->
+      <table class="kv" id="dmg-table" hidden></table>
+      <div class="bars" id="eng-bars">
+        <div class="bar" data-key="rpm" data-max="110" data-warn="102"><div class="fill"></div><label>RPM</label><b>---</b><small>%</small></div>
+        <div class="bar" data-key="tq"  data-max="120" data-warn="100"><div class="fill"></div><label>TQ</label><b>---</b><small>%</small></div>
+        <div class="bar" data-key="tot" data-max="900" data-warn="810"><div class="fill"></div><label>TOT</label><b>---</b><small>&deg;C</small></div>
+        <div class="bar" data-key="fuel" data-max="100" data-low="15"><div class="fill"></div><label>FUEL</label><b>---</b><small>%</small></div>
+      </div>
+    </section>
+
+    <!-- WPN -->
+    <section class="page" id="page-wpn" hidden>
+      <div class="msg" id="wpn-empty">NO STORES DATA</div>
+      <table class="kv" id="wpn-table"></table>
+    </section>
+
+    <!-- SYS -->
+    <section class="page" id="page-sys" hidden>
+      <table class="kv">
+        <tr><td>DISPLAY</td><td id="s-disp">---</td></tr>
+        <tr><td>DATA LINK</td><td id="s-link">---</td></tr>
+        <tr><td>SOURCE</td><td id="s-src">---</td></tr>
+        <tr><td>LAST PACKET</td><td id="s-age">---</td></tr>
+        <tr><td>RATE</td><td id="s-rate">---</td></tr>
+        <tr><td>HUB UP</td><td id="s-up">---</td></tr>
+      </table>
+      <pre id="raw">{}</pre>
+    </section>
+
+    <!-- MUS (the music helper, via the hub) -->
+    <section class="page" id="page-mus" hidden>
+      <div id="mus-status">NO MUSIC SOURCE</div>
+      <div id="mus-song"></div>
+      <div id="mus-artist"></div>
+      <div class="mus-levels">
+        <div class="mus-level"><label>PERSONAL</label><div class="track"><div class="fill" id="mus-pers-fill"></div></div><b id="mus-pers">--</b></div>
+        <div class="mus-level"><label>STREAM</label><div class="track"><div class="fill" id="mus-strm-fill"></div></div><b id="mus-strm">--</b></div>
+        <div id="mus-hint">VOL&minus; / VOL+ PERSONAL &nbsp;&middot;&nbsp; ALL&minus; / ALL+ PERSONAL + STREAM</div>
+      </div>
+      <!-- phones held upright have no side buttons: the same controls on screen -->
+      <div id="mus-touch"><button data-mus="previous">PREV</button><button data-mus="toggle" id="mus-play">PLAY</button><button data-mus="next">NEXT</button></div>
+      <div id="mus-settings"><span id="mus-set-labels" data-mus="labels"></span><span id="mus-set-strip" data-mus="strip"></span></div>
+    </section>
+
+    <!-- PANEL (hub 2.5, RMWS v0.15): UH-1H cockpit switches on a touch screen (panel.js); only on the screen picked in
+         the game's "Touchscreen cockpit panels" option -->
+    <section class="page" id="page-pnl" hidden>
+      <div id="pnl"></div>
+    </section>
+
+    <!-- Display picker (no ?d= in the address, or unknown display) -->
+    <section class="page" id="page-pick" hidden>
+      <div id="pick-box">
+        <h1>CHOOSE THIS SCREEN</h1>
+        <div id="pick-list"></div>
+        <p id="pick-help"></p>
+      </div>
+    </section>
+
+    <!-- Music row at the bottom of every page: what's playing, and the levels above the volume buttons -->
+    <div id="mus-bar" hidden>
+      <div id="mus-strip"></div>
+      <div id="mus-lv"><span id="lv-pers"></span><span></span><span id="lv-strm"></span></div>
+    </div>
+
+    <div id="offline" hidden>MFD HUB OFFLINE &mdash; RETRYING</div>
+    <!-- RMWS v0.14: this screen is beyond the game's "Number of external screens" -->
+    <div id="standby" hidden>STANDBY<small>NOT USED BY ARMA REFORGER<br>(NUMBER OF EXTERNAL SCREENS)</small></div>
+  </div>
+  <div class="osb-col" id="osb-right"></div>
+  <div class="osb-row" id="osb-bottom"></div>
+</div>
+<div id="off" hidden></div>
+<!-- margin check frame (outside #screen: its brightness filter would contain a fixed element) -->
+<div id="edges" hidden><span id="edges-text"></span></div>
+<script src="panel.js"></script>
+<script src="mfd.js"></script>
+</body>
+</html>

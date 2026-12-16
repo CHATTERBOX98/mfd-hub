@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MFD - waiting for hub</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; color: #39ff6a; cursor: none;
+               font-family: "DejaVu Sans Mono", monospace; display: grid; place-items: center; text-align: center; }
+  h1 { font-size: 5vh; letter-spacing: 0.2em; margin: 0 0 3vh; animation: blink 1.2s steps(2) infinite; }
+  p { font-size: 2.6vh; color: #1f8a3a; margin: 1vh; }
+  b { color: #39ff6a; }
+  @keyframes blink { 50% { opacity: 0.4; } }
+</style>
+</head>
+<body>
+<div>
+  <h1>WAITING FOR MFD HUB</h1>
+  <p>Looking for the hub at <b id="hub">?</b></p>
+  <p>Start the MFD Hub on the PC (Start MFD Hub.bat).</p>
+  <p id="tries"></p>
+</div>
+<script>
+  // Opened by /opt/mfd/kiosk.sh as waiting.html?go=<MFD page on the hub>.
+  // Checks the hub every 3 s by loading its icon, then opens the MFD page.
+  const go = new URLSearchParams(location.search).get("go") || "";
+  let hubRoot = "";
+  try { hubRoot = new URL("/", go).href; document.getElementById("hub").textContent = new URL(go).host; } catch (e) { /* bad address */ }
+  let tries = 0;
+  function check() {
+    if (!hubRoot) { document.getElementById("hub").textContent = "(no hub address - run: mfd set-hub)"; return; }
+    const img = new Image();
+    img.onload = () => location.replace(go);
+    img.onerror = () => { tries++; document.getElementById("tries").textContent = "Tries: " + tries; setTimeout(check, 3000); };
+    img.src = hubRoot + "icon.svg?t=" + Date.now();
+  }
+  check();
+</script>
+</body>
+</html>

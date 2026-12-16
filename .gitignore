@@ -1,0 +1,10 @@
+# Made by the hub and scripts on each PC - not part of the download
+__pycache__/
+*.pyc
+*.log
+*.bak*
+maps/
+_diag/
+pc/pis.json
+pc/python-path.txt
+pc/pc_key.pub
