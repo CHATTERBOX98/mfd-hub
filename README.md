@@ -25,24 +25,32 @@ Once installed, the hub doesn't use the internet and needs no account. Game data
 
 ---
 
-## 1. Download
+## 1. Install (one file, does everything)
 
-**Code > Download ZIP** at the top of this page, then extract it anywhere, for example `Documents\MFD-Hub`.
+1. Click **[Install MFD Hub.bat](Install%20MFD%20Hub.bat)** above, then the **Download raw file** button (the down-arrow, top right of the file).
+2. Double-click the downloaded file.
+   If your browser warns about the download, choose **Keep**. If Windows says "Windows protected your PC", click **More info** > **Run anyway**.
+3. Follow the window. It:
+   - downloads the MFD Hub into `Documents\MFD-Hub`
+   - installs Python if you don't have it (free, needed to run the hub)
+   - asks Windows to let phones and Pis on your network connect: click **Yes**
+   - adds an **MFD Hub** shortcut on your desktop and an **MFD Hub** folder in the Start menu
+   - asks whether to start the hub with Windows (press Enter for yes)
+   - starts the hub and opens the setup page: http://localhost:8080/setup
 
+**To update:** Start menu > MFD Hub > **Update MFD Hub** (or run the file again). Your screens and settings are kept.
+
+Your network must be set to **Private** in Windows, or phones and Pis can't connect. The installer tells you if it isn't.
+
+<details><summary>Manual install instead</summary>
+
+**Code > Download ZIP** at the top of this page, extract it anywhere, then double-click **`Setup MFD Hub.bat`**.
 If Windows blocks the scripts: right-click the ZIP > **Properties** > tick **Unblock** > OK, then extract again.
+</details>
 
-## 2. Set up (once)
+## 2. Every day
 
-Double-click **`Setup MFD Hub.bat`**. It:
-
-- installs Python if needed (asks first)
-- adds a Windows Firewall rule so phones and Pis can connect (click **Yes** when asked)
-- asks whether to start the hub with Windows
-- opens the setup page: http://localhost:8080/setup
-
-Your network must be set to **Private** in Windows, or other devices can't connect.
-
-Every day after that: **`Start MFD Hub.bat`** (or let it start with Windows). Close its window to stop it.
+Double-click **MFD Hub** on your desktop (or let it start with Windows). It runs in a minimised window; close that window to stop it.
 
 ## 3. Add your screens (setup page)
 
