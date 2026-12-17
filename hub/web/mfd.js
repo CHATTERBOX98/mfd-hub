@@ -21,7 +21,8 @@
   let received = performance.now(), rate = 0, lastPk = 0, lastRateT = performance.now();
 
   // ---------- per-screen choices, kept by the hub (the MOZA's kiosk browser forgets its own storage) ----------
-  const DEFAULTS = { page: "", brt: 1, col: 0, daycol: 0, sym: 2, rng: 2, mzoom: 4, north: true, rnorth: false, lbl: true, gamesig: "" };
+  const DEFAULTS = { page: "", brt: 1, col: 0, daycol: 0, sym: 2, rng: 2, mzoom: 4, north: true, rnorth: false, lbl: true, gamesig: "",
+                     psec: "" };     // hub 2.7.1: last PANEL section (OVHD / PED / COLL / ARM)
   const ui = Object.assign({}, DEFAULTS);
   let uiDirty = {}, uiTimer = 0;
   function setUi(k, v) {
@@ -163,6 +164,7 @@
 
   function showPage(p, remember) {
     if (!$("page-" + p)) p = "nav";
+    if (remember) wantPanel = null;       // a page picked on the screen wins over a waiting PANEL start page
     page = p; if (remember) setUi("page", p);
     document.querySelectorAll(".page").forEach((el) => { el.hidden = el.id !== "page-" + p; });
     for (const [n, pg] of Object.entries(PAGE_OSB)) osbEl[n].classList.toggle("active", pg === p);
@@ -172,6 +174,23 @@
   document.addEventListener("contextmenu", (e) => e.preventDefault());
   // phones held upright have no side buttons: the PANEL page from a chip in the header (hub 2.5)
   $("pnl-chip").addEventListener("pointerdown", (e) => { e.preventDefault(); if (touchOn()) showPage(page === "pnl" ? "nav" : "pnl", true); });
+
+  // hub 2.7.1: a PANEL start page ("pnl-arm" ...) or a remembered PANEL page waits for the game: the screen shows MAP until
+  // the game turns the touch panel on for it (UH-1H Overhaul server), then opens that section by itself. It does so again
+  // after the panel went away (game closed, another server) until a page is picked on the screen.
+  let wantPanel = null;       // PANEL section to open when the touch panel becomes available
+  function openPage(p) {
+    if (typeof p === "string" && p.startsWith("pnl")) {
+      wantPanel = p.startsWith("pnl-") ? p.slice(4) : (ui.psec || "ovhd");
+      p = "nav";
+    }
+    showPage(p, false);
+  }
+  function panelWaiting() {
+    if (!wantPanel || !window.RMWSPanel || !touchOn()) return;
+    const s = wantPanel; wantPanel = null;
+    showPage("pnl", false); RMWSPanel.show(s);
+  }
 
   // ---------- which screen am I? ----------
   function applyConfig(cfg) {
@@ -185,7 +204,7 @@
     document.body.classList.toggle("touch", display.type !== "mobile");
     document.body.classList.toggle("model-moza", display.type === "premade" && display.model === "moza");
     applyMargin(display.margin);
-    if (!applyConfig.done) showPage(ui.page || display.start_page || "nav");
+    if (!applyConfig.done) openPage(ui.page || display.start_page || "nav");
     applyConfig.done = true;
   }
 
@@ -681,9 +700,11 @@
     if (page === "eng") updateDmg();
     $("standby").hidden = !(Array.isArray(snap.standby) && snap.standby.includes(displayId));
     if (page === "wpn") updateWpn();
+    panelWaiting();
     if (page === "pnl" && window.RMWSPanel) {
-      // the game switched the panels off for this screen (or stopped sending): back to the MAP page
-      if (!touchOn() && snap.packets > 0) showPage("nav", false);
+      // the game switched the panels off for this screen (or stopped sending): back to the MAP page, and back to this
+      // section when the panel returns (hub 2.7.1)
+      if (!touchOn() && snap.packets > 0) { showPage("nav", false); wantPanel = RMWSPanel.section(); }
       else RMWSPanel.render(d.cockpit || null, ok, d);
     }
     if (page === "sys") {
@@ -740,7 +761,7 @@
   }
 
   applyLook();
-  if (window.RMWSPanel) RMWSPanel.init($("pnl"), displayId);
+  if (window.RMWSPanel) { RMWSPanel.init($("pnl"), displayId); RMWSPanel.onSection = (s) => { if (ui.psec !== s) setUi("psec", s); }; }
   showPage("nav");
   loadUi().then(() => { applyLook(); loadConfig(); });
   connect();

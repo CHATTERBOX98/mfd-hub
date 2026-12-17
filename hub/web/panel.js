@@ -672,7 +672,7 @@
   window.RMWSPanel = {
     init(el, id) { root = el; displayId = id; },
     sections: ORDER,
-    show(name) { if (SECTIONS[name]) { section = name; build(); } },
+    show(name) { if (SECTIONS[name]) { section = name; build(); if (typeof this.onSection === "function") this.onSection(name); } },
     section() { return section; },
     osbLabel(n) { const s = SECTION_OSB[n]; return s ? OSB_TEXT[s] : null; },
     isActiveOsb(n) { return SECTION_OSB[n] === section; },

@@ -35,7 +35,7 @@ from urllib.parse import parse_qs, urlparse
 
 import mapcap
 
-VERSION = "2.7"
+VERSION = "2.7.1"
 IS_WIN = os.name == "nt"
 HERE = os.path.dirname(os.path.abspath(__file__))
 WEB_DIR = os.environ.get("MFD_WEB", os.path.join(HERE, "web"))
@@ -58,7 +58,8 @@ CAPTURE_DIR = os.environ.get("MFD_MAP_CAPTURE", mapcap.default_capture_root())  
 BROWSER_DIR = os.path.join(os.environ.get("LOCALAPPDATA") or DATA_DIR, "MFD-Hub", "browser") if IS_WIN \
     else os.path.join(DATA_DIR, "browser")
 
-PAGES = ("nav", "rdr", "eng", "wpn", "ins", "sys", "mus")
+PAGES = ("nav", "rdr", "eng", "wpn", "ins", "sys", "mus",
+         "pnl-ovhd", "pnl-ped", "pnl-coll", "pnl-arm")      # hub 2.7.1: UH-1H PANEL sections as start pages
 TYPES = ("pi", "mobile", "premade")
 MODELS = ("winwing", "moza", "cougar", "generic")
 HID_PANELS = {"VID_346E&PID_1302": "MOZA AMPCD"}   # bezels read from the HID driver (winmm can't see their buttons)

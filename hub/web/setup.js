@@ -24,7 +24,9 @@
     cougar: "Put the Cougar bezel over a small monitor connected to this PC. Its buttons are numbered 1-20 clockwise from top-left, so the standard layout is filled in for you.",
     generic: "Any monitor connected to this PC. Map a button box below, or leave buttons empty and use a touch screen or the mouse.",
   };
-  const PAGES = { nav: "MAP", rdr: "RADAR", eng: "DMG", wpn: "WPN", ins: "INS", sys: "SYS", mus: "MUS" };
+  // hub 2.7.1: the UH-1H PANEL sections too (shown once the game turns the touch panel on for that screen; MAP until then)
+  const PAGES = { nav: "MAP", rdr: "RADAR", eng: "DMG", wpn: "WPN", ins: "INS", sys: "SYS", mus: "MUS",
+                  "pnl-ovhd": "PANEL - OVHD", "pnl-ped": "PANEL - PED", "pnl-coll": "PANEL - COLL", "pnl-arm": "PANEL - ARM" };
   // Hub OSBs are numbered 1 top-left, clockwise. MOZA numbers its bezel differently: hub OSB = 21 - MOZA button.
   const standardMap = (model) => { const m = {}; for (let i = 1; i <= 20; i++) m[String(i)] = model === "moza" ? 21 - i : i; return m; };
   const HAS_STANDARD = ["cougar", "winwing", "moza"];
