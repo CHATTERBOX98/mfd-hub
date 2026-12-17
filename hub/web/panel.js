@@ -1,10 +1,12 @@
-// Cockpit control panels for touch screens (MFD Hub 2.5, RMWS v0.15).
+// Cockpit control panels for touch screens (MFD Hub 2.5, RMWS v0.15; armament: hub 2.7, RMWS v0.16).
 // The UH-1H's switches (CHATTERBOX 9-8 UH-1H Overhaul, UH-1H Real-Life flown on its cockpit systems), grouped by the
 // panels they sit on in the UH-1H (DCS UH-1H flight manual, Chuck's DCS UH-1H guide): overhead console, pedestal,
-// collective switch box and the twist-grip throttle, with the start-up checklist.
+// collective switch box and the twist-grip throttle, with the start-up checklist, and the armament (M21 / M23 armament
+// panel, M130 flare dispenser, XM60 pilot sight, flexible sight, armament circuit breakers).
 // Every switch shows the game's own state. A tap or a flick sends the switch operation to the hub (POST /api/cockpit);
 // the game does it with its next packet (the same operation as the cockpit's own action-menu entry) and the new state
-// comes back here. Shown only on the screen picked in the game's "Touchscreen cockpit panels" option.
+// comes back here. Shown only on the screen picked in the game's "Touchscreen cockpit panels" option, and only when the
+// server runs the UH-1H Overhaul (the hub then lists this screen in "touch").
 (function () {
   "use strict";
 
@@ -23,11 +25,29 @@
   // twist grip (HH2_RFM_Systems): fuel cut off below 5 %, start position 26 %, idle stop 30 %
   const THR_CUT = 0.05, THR_START = 0.26, THR_IDLE = 0.30;
 
+  // ---------- armament (HH2_Arm, two words "arm" / "arm2"): codes 18-21 ----------
+  const AOP = { SET: 18, STEP: 19, TOGGLE: 20, MOMENT: 21 };
+  const AM = { RESET: 1, JETTISON: 2, RIPPLE_ON: 3, RIPPLE_OFF: 4, LAMP_TEST_ON: 5, LAMP_TEST_OFF: 6 };
+  const A = { MODE: 0, SEL: 1, GUN: 2, PAIRS: 3, JETT_COVER: 4, SIGHT_DEPLOY: 5, SIGHT_LAMP: 6, SIGHT_INT: 7, SIGHT_ELEV: 8,
+              FLEX_LAMP: 9, DISP_ARM: 10, RIPPLE_COVER: 11, MAN_PGRM: 12, FLARE_CNT: 13, CHAFF_CNT: 14, FLEX_INT: 15,
+              CB_GUN: 16, CB_RKT_JETT: 17, CB_SIGHT: 18, CB_STORE_JETT: 19, CB_CHAFF: 20 };
+  const A_WORD = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1];
+  const A_SHIFT = [0, 2, 4, 6, 10, 11, 12, 14, 18, 24, 26, 27, 28, 0, 5, 10, 14, 15, 16, 17, 18];
+  const A_BITS = [2, 2, 2, 4, 1, 1, 2, 4, 5, 2, 1, 1, 1, 5, 5, 4, 1, 1, 1, 1, 1];
+  const A_MAX = [2, 2, 2, 8, 1, 1, 2, 15, 30, 2, 1, 1, 1, 30, 30, 15, 1, 1, 1, 1, 1];
+  const N1_GEN = 45;           // HH2_RFM_Systems: the generators come on line above 45 % N1
+
   const bit = (s, b) => ((s.sw >>> b) & 1) === 1;
   const field = (s, f) => (s.sw2 >>> f[1]) & f[2];
   const rheo = (s, k) => (s.sw3 >>> (4 * k)) & 15;
   const setBit = (b, on) => [op(on ? OP.SET : OP.CLEAR, b)];
   const setField = (f, v) => [op(OP.FIELD_SET, f[0] * 16 + v)];
+  const armGet = (s, f) => ((A_WORD[f] ? s.arm2 : s.arm) >>> A_SHIFT[f]) & ((1 << A_BITS[f]) - 1);
+  const armSet = (f, v) => [op(AOP.SET, f * 64 + v)];
+  const armStep = (f, down) => op(AOP.STEP, f * 2 + (down ? 1 : 0));
+  const armMoment = (m) => op(AOP.MOMENT, m);
+  // DC power as the mod works it out (HH2_RFM_Systems.DcPower): battery, or a generator on line
+  const dcPower = (s) => bit(s, B.BAT) || ((s.n1 || 0) / 10 > N1_GEN && (bit(s, B.GEN) || bit(s, B.STBY_GEN)));
 
   // ---------- control definitions ----------
   // lever: pos = labels top to bottom; get(s) -> index; set(i, s) -> ops; spring: indices that spring back
@@ -52,6 +72,18 @@
   }
   const rheostat = (name, k) => ({ type: "rheo", id: "r" + k, name, get: (s) => rheo(s, k),
                                    up: op(OP.RHEO, k * 2), down: op(OP.RHEO, k * 2 + 1) });
+  // armament controls: values in the order of the position names (top to bottom / left to right)
+  const armLever = (name, f, pos, values) => ({ type: "lever", id: "a" + f, name, pos,
+    get: (s) => Math.max(0, values.indexOf(armGet(s, f))), set: (i) => armSet(f, values[i]) });
+  const armKnob = (name, f, pos, span) => ({ type: "knob", id: "a" + f, name, pos, span,
+    get: (s) => Math.min(pos.length - 1, armGet(s, f)), set: (i) => armSet(f, i) });
+  const armRheo = (name, f) => ({ type: "rheo", id: "a" + f, name, get: (s) => armGet(s, f),
+                                  up: armStep(f, false), down: armStep(f, true) });
+  const armCounter = (name, f, fmt) => ({ type: "counter", id: "a" + f, name, max: A_MAX[f], fmt,
+    get: (s) => armGet(s, f), up: armStep(f, false), down: armStep(f, true) });
+  const breaker = (name, f) => ({ type: "breaker", id: "a" + f, name, get: (s) => armGet(s, f) === 1,
+                                  set: (pulled) => armSet(f, pulled ? 1 : 0) });
+  const armCover = (f) => ({ get: (s) => armGet(s, f) === 1, set: (open) => armSet(f, open ? 1 : 0) });
 
   const MAIN_GEN = { type: "lever", id: "gen", name: "MAIN GEN", pos: ["ON", "OFF", "RESET"], spring: [2],
     get: (s) => (bit(s, B.GEN) ? 0 : 1),
@@ -128,9 +160,42 @@
       { name: "START-UP (DCS UH-1H MANUAL / CHUCK'S GUIDE)", wide: "list", controls: [{ type: "checklist", id: "list" }] },
     ] },
   };
-  const ORDER = ["ovhd", "ped", "coll"];
-  const SECTION_OSB = { 7: "ovhd", 8: "ped", 9: "coll" };
-  const OSB_TEXT = { ovhd: "OVHD", ped: "PED", coll: "COLL" };
+  // armament (hub 2.7 / RMWS v0.16): DCS UH-1H manual section 8 and Chuck's guide; the mod's HH2_Arm fields
+  const armLamp = (s, mode) => dcPower(s) && (armTest || armGet(s, A.MODE) === mode);
+  SECTIONS.arm = { title: "ARMAMENT", needs: "arm", plates: [
+    { name: "ARMAMENT SUBSYSTEM", controls: [
+      { type: "lamps", id: "alamps", name: "", lamps: [["ARMED", "red", (s) => armLamp(s, 2)], ["SAFE", "green", (s) => armLamp(s, 1)]] },
+      armLever("ARMAMENT", A.MODE, ["ARMED", "SAFE", "OFF"], [2, 1, 0]),
+      armLever("SELECTOR", A.SEL, ["7.62", "2.75", "40 MM"], [0, 1, 2]),
+      armLever("GUN SEL", A.GUN, ["LEFT", "ALL", "RIGHT"], [0, 1, 2]),
+      { type: "button", id: "atest", name: "LAMPS", text: "TEST", hold: true,
+        press: [armMoment(AM.LAMP_TEST_ON)], release: [armMoment(AM.LAMP_TEST_OFF)], down: (on) => { armTest = on; } } ] },
+    { name: "ROCKETS", controls: [
+      armKnob("ROCKET PAIR", A.PAIRS, ["0", "SGL", "1", "2", "3", "4", "5", "6", "7"], 240),
+      { type: "button", id: "areset", name: "ROCKET", text: "RESET", ops: [armMoment(AM.RESET)] },
+      { type: "gbutton", id: "ajett", name: "JETTISON", text: "JETT", cls: "trigger", cover: armCover(A.JETT_COVER),
+        ops: [armMoment(AM.JETTISON)] } ] },
+    { name: "M130 FLARE DISPENSER", controls: [
+      armLever("DISP CONT", A.DISP_ARM, ["ARM", "SAFE"], [1, 0]),
+      armCounter("FLARE", A.FLARE_CNT),
+      { type: "gbutton", id: "aripple", name: "RIPPLE FIRE", text: "RIPPLE", cls: "trigger", cover: armCover(A.RIPPLE_COVER),
+        press: [armMoment(AM.RIPPLE_ON)], release: [armMoment(AM.RIPPLE_OFF)] },
+      armLever("CHAFF", A.MAN_PGRM, ["MAN", "PGRM"], [0, 1]) ] },
+    { name: "XM60 PILOT SIGHT", controls: [
+      armLever("SIGHT", A.SIGHT_DEPLOY, ["DEPLOY", "STOW"], [1, 0]),
+      armLever("RETICLE LAMP", A.SIGHT_LAMP, ["MAIN", "OFF", "BACKUP"], [1, 0, 2]),
+      armRheo("INTENSITY", A.SIGHT_INT),
+      armCounter("ELEVATION", A.SIGHT_ELEV, (v) => ((v - 10) * 5 > 0 ? "+" : "") + (v - 10) * 5 + " MIL") ] },
+    { name: "FLEX SIGHT (COPILOT)", controls: [
+      armLever("LAMP", A.FLEX_LAMP, ["MAIN", "OFF", "BACKUP"], [1, 0, 2]),
+      armRheo("INTENSITY", A.FLEX_INT) ] },
+    { name: "ARMAMENT CIRCUIT BREAKERS", controls: [
+      breaker("7.62 MM GUN", A.CB_GUN), breaker("ROCKET JETT", A.CB_RKT_JETT), breaker("XM60 SIGHT", A.CB_SIGHT),
+      breaker("EXT STORE JETT", A.CB_STORE_JETT), breaker("CHAFF", A.CB_CHAFF) ] },
+  ] };
+  const ORDER = ["ovhd", "ped", "coll", "arm"];
+  const SECTION_OSB = { 7: "ovhd", 8: "ped", 9: "coll", 10: "arm" };
+  const OSB_TEXT = { ovhd: "OVHD", ped: "PED", coll: "COLL", arm: "ARM" };
 
   // start-up checks: [step, setting, test(s, d) -> true when done]
   const n1Of = (s) => (typeof s.n1 === "number" ? s.n1 / 10 : null);
@@ -160,6 +225,7 @@
   const pending = {};          // control id -> { value, until }: shown until the game's state agrees (or 1.5 s)
   const els = {};              // control id -> { el, svg, def }
   let idleRelDown = false;     // IDLE REL held on this screen (the throttle may then close past the idle stop)
+  let armTest = false;         // armament lamps TEST held on this screen (the lamps light here at once)
   let thrDrag = null;          // { value, last sent }
 
   function send(ops) {
@@ -258,7 +324,7 @@
   // A rotary selector: tap a position name, or the left / right half of the knob to turn it one step.
   function buildKnob(c, box) {
     const svg = svgEl("svg", { viewBox: "0 0 270 150", class: "knob" }, box);
-    const n = c.pos.length, cx = 135, cy = 96, span = n <= 3 ? 90 : 180;
+    const n = c.pos.length, cx = 135, cy = 96, span = c.span || (n <= 3 ? 90 : 180);
     const angle = (i) => -span / 2 + (n === 1 ? 0 : (i * span) / (n - 1));
     const pts = c.pos.map((p, i) => {
       const a = (angle(i) - 90) * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a);
@@ -336,8 +402,9 @@
       if (!b.classList.contains("down")) return;
       b.classList.remove("down"); clearTimeout(armed);
       if (c.hold === true) {
-        send([op(OP.CLEAR, c.bit)]); hold(c.id, false);
+        send(c.release || [op(OP.CLEAR, c.bit)]); hold(c.id, false);
         if (c.bit === B.IDLE_REL) idleRelDown = false;
+        if (c.down) c.down(false);
       }
     };
     b.addEventListener("pointerdown", (e) => {
@@ -345,8 +412,9 @@
       if (!live) return;
       b.classList.add("down"); downAt = performance.now(); hapticTick();
       if (c.hold === true) {
-        send([op(OP.SET, c.bit)]); hold(c.id, true);
+        send(c.press || [op(OP.SET, c.bit)]); hold(c.id, true);
         if (c.bit === B.IDLE_REL) idleRelDown = true;
+        if (c.down) c.down(true);
       } else if (typeof c.hold === "number") {
         // a mod sequence: held for a moment so a brushed finger does not start it
         armed = setTimeout(() => { if (b.classList.contains("down")) { send(c.ops); b.classList.add("fired"); setTimeout(() => b.classList.remove("fired"), 600); } }, c.hold * 1000);
@@ -394,6 +462,91 @@
       const closed = shown(c.id, c.get(state));
       hapticTick(); hold(c.id, !closed); send(c.set(!closed));
     });
+  }
+
+  // A push button under a hinged guard (launcher JETTISON, M130 RIPPLE FIRE): tap the guard to lift it, tap the CLOSE
+  // tab to put it down. The button works only with the guard up (as in the mod). Held buttons (RIPPLE) send c.press on
+  // touch and c.release when the finger lifts; the hub lets go for it if the screen goes away.
+  function buildGuarded(c, box) {
+    const wrap = document.createElement("div"); wrap.className = "gbtn"; box.append(wrap);
+    const tab = document.createElement("button"); tab.className = "gtab"; tab.textContent = "CLOSE";
+    const b = document.createElement("button"); b.className = "pbtn " + (c.cls || ""); b.textContent = c.text;
+    const cover = document.createElement("div"); cover.className = "gcover"; cover.textContent = "LIFT GUARD";
+    wrap.append(tab, b, cover);
+    let open = false;
+    els[c.id] = { def: c, update(s) {
+      open = !!shown(c.id + "g", c.cover.get(s));
+      cover.style.display = open ? "none" : ""; tab.style.visibility = open ? "visible" : "hidden";
+      b.classList.toggle("locked", !open);
+    } };
+    const setCover = (want) => { if (!live) return; hapticTick(); hold(c.id + "g", want); send(c.cover.set(want)); };
+    cover.addEventListener("pointerdown", (e) => { e.preventDefault(); setCover(true); });
+    tab.addEventListener("pointerdown", (e) => { e.preventDefault(); if (!b.classList.contains("down")) setCover(false); });
+    const release = () => {
+      if (!b.classList.contains("down")) return;
+      b.classList.remove("down");
+      if (c.release) send(c.release);
+    };
+    b.addEventListener("pointerdown", (e) => {
+      e.preventDefault(); b.setPointerCapture(e.pointerId);
+      if (!live || !open) return;
+      b.classList.add("down"); hapticTick();
+      send(c.press || c.ops);
+    });
+    for (const ev of ["pointerup", "pointercancel", "lostpointercapture"]) b.addEventListener(ev, release);
+  }
+
+  // A counter set by a wheel (M130 FLARE counter, XM60 reticle elevation): the value with + and - (hold to repeat).
+  function buildCounter(c, box) {
+    const wrap = document.createElement("div"); wrap.className = "counter"; box.append(wrap);
+    const up = document.createElement("button"); up.className = "rk"; up.textContent = "+";
+    const val = document.createElement("b"); val.className = "cnt";
+    const down = document.createElement("button"); down.className = "rk"; down.textContent = "\u2212";
+    wrap.append(up, val, down);
+    els[c.id] = { def: c, update(s) { const v = shown(c.id, c.get(s)); val.textContent = c.fmt ? c.fmt(v) : String(v); } };
+    const step = (isUp) => {
+      if (!state || !live) return;
+      const cur = shown(c.id, c.get(state)), v = Math.max(0, Math.min(c.max, cur + (isUp ? 1 : -1)));
+      if (v === cur) return;
+      hold(c.id, v); send([isUp ? c.up : c.down]);
+    };
+    for (const [btn, isUp] of [[up, true], [down, false]]) {
+      let timer = 0;
+      const stop = () => { clearInterval(timer); timer = 0; btn.classList.remove("down"); };
+      btn.addEventListener("pointerdown", (e) => {
+        e.preventDefault(); btn.setPointerCapture(e.pointerId);
+        stop(); btn.classList.add("down"); hapticTick(); step(isUp);
+        timer = setInterval(() => step(isUp), 200);
+      });
+      for (const ev of ["pointerup", "pointercancel", "lostpointercapture"]) btn.addEventListener(ev, stop);
+    }
+  }
+
+  // A circuit breaker: pushed in = closed; pulled = the white collar shows. Tap to pull it or push it back in.
+  function buildBreaker(c, box) {
+    const b = document.createElement("button"); b.className = "cb";
+    b.innerHTML = '<i class="cb-collar"></i><i class="cb-cap"></i>';
+    const t = document.createElement("small"); t.className = "cb-state";
+    box.append(b, t);
+    els[c.id] = { def: c, update(s) {
+      const pulled = !!shown(c.id, c.get(s));
+      b.classList.toggle("pulled", pulled); t.textContent = pulled ? "PULLED" : "IN";
+    } };
+    b.addEventListener("pointerdown", (e) => {
+      e.preventDefault(); if (!state || !live) return;
+      const pulled = !!shown(c.id, c.get(state));
+      hapticTick(); hold(c.id, !pulled); send(c.set(!pulled));
+    });
+  }
+
+  // Indicator lamps (armament ARMED / SAFE): lit from the game's state, and at once while TEST is held here.
+  function buildLamps(c, box) {
+    const wrap = document.createElement("div"); wrap.className = "lamps"; box.append(wrap);
+    const items = c.lamps.map(([text, colour, on]) => {
+      const l = document.createElement("div"); l.className = "ilamp " + colour; l.textContent = text; wrap.append(l);
+      return [l, on];
+    });
+    els[c.id] = { def: c, update(s) { for (const [l, on] of items) l.classList.toggle("lit", !!on(s)); } };
   }
 
   // The twist grip as a slider: up = open. The idle stop holds it at idle unless IDLE REL is held
@@ -477,7 +630,8 @@
   }
 
   const BUILD = { lever: buildLever, knob: buildKnob, rheo: buildRheo, button: buildButton, rocker: buildRocker,
-                  cover: buildCover, throttle: buildThrottle, checklist: buildChecklist };
+                  cover: buildCover, throttle: buildThrottle, checklist: buildChecklist,
+                  gbutton: buildGuarded, counter: buildCounter, breaker: buildBreaker, lamps: buildLamps };
 
   function build() {
     if (built === section) return;
@@ -527,13 +681,18 @@
     render(cockpit, fresh, d) {
       build();
       data = d || {};
-      const ok = !!(fresh && cockpit && typeof cockpit.sw === "number");
+      const seated = !!(fresh && cockpit && typeof cockpit.sw === "number");
+      // the armament section needs the mod's armament words (UH-1H Overhaul with HH2_Arm)
+      const missing = seated && SECTIONS[section].needs === "arm" && typeof cockpit.arm !== "number";
+      const ok = seated && !missing;
       live = ok;
-      if (ok) state = { sw: cockpit.sw | 0, sw2: cockpit.sw2 | 0, sw3: cockpit.sw3 | 0, thr: cockpit.thr | 0,
-                        n1: typeof cockpit.n1 === "number" ? cockpit.n1 : null, egt: typeof cockpit.egt === "number" ? cockpit.egt : null };
+      if (seated) state = { sw: cockpit.sw | 0, sw2: cockpit.sw2 | 0, sw3: cockpit.sw3 | 0, thr: cockpit.thr | 0,
+                            n1: typeof cockpit.n1 === "number" ? cockpit.n1 : null, egt: typeof cockpit.egt === "number" ? cockpit.egt : null,
+                            arm: typeof cockpit.arm === "number" ? cockpit.arm | 0 : 0, arm2: typeof cockpit.arm2 === "number" ? cockpit.arm2 | 0 : 0 };
       const veil = document.getElementById("pnl-veil");
       veil.hidden = ok;
-      veil.textContent = ok ? "" : fresh ? "NO UH-1H REAL-LIFE AT THE CONTROLS" : "NO LINK";
+      veil.textContent = ok ? "" : missing ? "THIS UH-1H OVERHAUL VERSION HAS NO ARMAMENT PANEL"
+        : fresh ? "GET IN THE PILOT OR CO-PILOT SEAT OF A UH-1H REAL-LIFE" : "NO LINK";
       const st = document.getElementById("pnl-status");
       if (st) st.textContent = ok ? "SWITCHES LIVE" : "";
       if (!state) return;

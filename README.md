@@ -103,8 +103,9 @@ The colour button (COL / CONT) gets a fifth set, **GAME**, which draws with your
 
 ## UH-1H touch panel
 
-With the **CHATTERBOX 9-8 UH-1H Overhaul**, a touch screen can show the UH-1H's overhead console, pedestal and throttle. Flip a switch on the screen and it moves in the helicopter.
-In game: Settings > Radar & MWS > **UH-1H touch panel**: pick the screen. That screen gets a **PANEL** page.
+With the **CHATTERBOX 9-8 UH-1H Overhaul**, a touch screen can show the UH-1H's overhead console, pedestal, throttle and armament. Flip a switch on the screen and it moves in the helicopter.
+In game: Settings > Radar & MWS > **UH-1H touch panel**: All screens (the default), one screen, or Off. Those screens get a **PANEL** page with **OVHD**, **PED**, **COLL** and **ARM** (buttons 7-10, or the tabs).
+The PANEL page only appears on servers that run the UH-1H Overhaul. The game checks this on your own PC; nothing extra is sent to the server.
 
 ## Pi remote control
 

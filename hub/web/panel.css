@@ -1,4 +1,4 @@
-/* Cockpit control panels (hub 2.5, RMWS v0.15): UH-1H panels in cockpit colours - black plates, white stencil
+/* Cockpit control panels (hub 2.5, RMWS v0.15; armament hub 2.7): UH-1H panels in cockpit colours - black plates, white stencil
    lettering, metal toggles, red / yellow guards - inside the MFD screen. */
 #page-pnl { padding: 0; }
 #pnl { position: relative; flex: 1; display: flex; flex-direction: column; min-height: 0; height: 100%;
@@ -104,6 +104,39 @@ body.nvg #pnl { --ink: #9fe3a8; --ink-dim: #3e6b45; --lit: #c8ff8a; }
 .pnl-coll .plate.wide-list { grid-column: 4 / span 9; grid-row: 2; }
 .pnl-coll .wide-thr .plate-row { flex-direction: column; }
 
+/* armament (hub 2.7): guarded buttons, counters, circuit breakers, indicator lamps */
+.gbtn { position: relative; display: flex; flex-direction: column; align-items: center; gap: 0.4vh; }
+.gtab { background: #b3261e; color: #fff; border: 2px solid #4a0d09; border-radius: 4px; font: inherit; font-weight: bold;
+        font-size: calc(min(1.3vh, 0.9vw) * var(--sym)); letter-spacing: 0.1em; padding: 0.1vh 0.8vw; touch-action: none; }
+.gcover { position: absolute; left: 50%; bottom: 0; width: min(12vh, 8.6vw); height: min(11.4vh, 8.3vw); margin-left: calc(min(12vh, 8.6vw) / -2);
+          border-radius: 10px; border: 2px solid #4a0d09; display: flex; align-items: center; justify-content: center; text-align: center;
+          background: repeating-linear-gradient(135deg, #b3261e 0 12px, #f2c200 12px 20px); color: #fff; font-weight: bold;
+          text-shadow: 0 0 3px #000, 0 0 3px #000; font-size: calc(min(1.3vh, 0.9vw) * var(--sym)); letter-spacing: 0.08em; touch-action: none; }
+.pbtn.locked { opacity: 0.6; }
+.counter { display: flex; flex-direction: column; align-items: center; gap: 0.5vh; flex: 1; justify-content: center; }
+.counter .rk { height: min(5.5vh, 4vw); font-size: calc(min(2.2vh, 1.6vw) * var(--sym)); }
+.cnt { color: var(--lit); background: #050505; border: 2px solid #3c4044; border-radius: 4px; padding: 0.2vh 0.6vw; min-width: 4ch;
+       text-align: center; font-size: calc(min(2.4vh, 1.7vw) * var(--sym)); letter-spacing: 0.05em; white-space: nowrap; }
+.cb { position: relative; width: min(7vh, 5vw); height: min(9vh, 6.5vw); background: none; border: none; padding: 0; touch-action: none; }
+.cb .cb-collar { position: absolute; left: 22%; right: 22%; bottom: 8%; height: 0; background: #f2f2f2; border-radius: 3px;
+                 transition: height 0.12s; }
+.cb .cb-cap { position: absolute; left: 12%; right: 12%; bottom: 8%; height: 48%; background: radial-gradient(circle at 40% 35%, #44484c, #111 75%);
+              border: 2px solid #000; border-radius: 40%; transition: bottom 0.12s; }
+.cb.pulled .cb-collar { height: 40%; }
+.cb.pulled .cb-cap { bottom: 46%; }
+.cb-state { color: var(--ink-dim); font-weight: bold; letter-spacing: 0.08em; font-size: calc(min(1.3vh, 0.9vw) * var(--sym)); }
+.cb.pulled + .cb-state { color: #d9a400; }
+.lamps { display: flex; flex-direction: column; gap: 1vh; flex: 1; justify-content: center; }
+.ilamp { min-width: min(11vh, 8vw); padding: 0.8vh 0.6vw; text-align: center; font-weight: bold; letter-spacing: 0.1em; border-radius: 4px;
+         border: 2px solid #000; font-size: calc(min(1.6vh, 1.1vw) * var(--sym)); color: #000; }
+.ilamp.red { background: #3a1210; } .ilamp.red.lit { background: #ff3b2e; box-shadow: 0 0 1.2vh #ff3b2e; }
+.ilamp.green { background: #11301a; } .ilamp.green.lit { background: #3dff6e; box-shadow: 0 0 1.2vh #3dff6e; }
+body.nvg .ilamp.red.lit { background: #c8ff8a; box-shadow: 0 0 1.2vh #c8ff8a; }
+body.nvg .ilamp.green.lit { background: #9fe3a8; box-shadow: 0 0 1.2vh #9fe3a8; }
+.pnl-arm .plate:nth-child(1) { grid-column: span 7; } .pnl-arm .plate:nth-child(2) { grid-column: span 5; }
+.pnl-arm .plate:nth-child(3) { grid-column: span 6; } .pnl-arm .plate:nth-child(4) { grid-column: span 6; }
+.pnl-arm .plate:nth-child(5) { grid-column: span 4; } .pnl-arm .plate:nth-child(6) { grid-column: span 8; }
+
 /* phones held upright: one plate per row, scroll the page (drag on a plate's name or edge) */
 @media (max-aspect-ratio: 4/5) {
   .pnl-head { flex-wrap: wrap; font-size: 3.2vw; gap: 1vh 2vw; }
@@ -122,6 +155,12 @@ body.nvg #pnl { --ink: #9fe3a8; --ink-dim: #3e6b45; --lit: #c8ff8a; }
   .thr-gauges div { font-size: 3.4vw; }
   .pbtn { width: 18vw; height: 18vw; font-size: 3vw; }
   .rk { width: 16vw; height: 10vw; font-size: 3vw; }
+  .gcover { width: 19.5vw; height: 19.5vw; margin-left: -9.75vw; font-size: 2.6vw; }
+  .plate-row > .ctl:nth-child(3n+1):last-child { flex: 0 1 50%; }    /* a control alone on its row stays a sensible size */
+  .gtab { font-size: 2.6vw; padding: 0.4vh 2vw; }
+  .counter .rk { height: 8vw; font-size: 4vw; } .cnt { font-size: 4vw; }
+  .cb { width: 11vw; height: 14vw; } .cb-state { font-size: 2.6vw; }
+  .ilamp { min-width: 22vw; font-size: 3vw; }
 }
 
 /* not live: the panels stay visible but greyed, with the reason on top */

@@ -35,7 +35,7 @@ from urllib.parse import parse_qs, urlparse
 
 import mapcap
 
-VERSION = "2.6"
+VERSION = "2.7"
 IS_WIN = os.name == "nt"
 HERE = os.path.dirname(os.path.abspath(__file__))
 WEB_DIR = os.environ.get("MFD_WEB", os.path.join(HERE, "web"))
@@ -253,7 +253,10 @@ class State:
         self.theme = None
         self.cockpit_time = 0.0 # when the game last sent cockpit switches
         self.ops = []           # [(time, op)] switch operations tapped on a panel, handed to the game in its next reply
-        self.held = {}          # switch bit held down on a panel (START, IDLE REL) -> (display id, since)
+        self.held = {}          # release operation of a control held on a panel (START, IDLE REL, RIPPLE, lamp TEST)
+                                # -> (display id, since)
+        # hub 2.7 / RMWS v0.16: cfg "uh1": 1 the server runs the UH-1H Overhaul, 0 it doesn't, None older RMWS (unknown)
+        self.uh1 = None
         try:
             with open(os.path.join(DATA_DIR, UI_PATH_NAME), "r", encoding="utf-8") as f:
                 ui = json.load(f)
@@ -323,6 +326,7 @@ class State:
                 "music": self.music,
                 "standby": list(self.standby) if now - self.game_time < 5 else [],
                 "touch": list(self.touch) if now - self.game_time < 5 else [],
+                "uh1": self.uh1 if now - self.game_time < 5 else None,
                 "theme": self.theme,
             }
 
@@ -389,11 +393,18 @@ def rmws_keys(pkt):
 #  Touchscreen cockpit panels (hub 2.5, RMWS v0.15): the PANEL page sends switch operations, the game's next packet
 #  collects them ("ops" in the reply) and does them as the cockpit's own switch entries do (RMWS_Cockpit.c).
 # =====================================================================
-OP_CODES = range(1, 18)             # the UH-1H Overhaul's operation codes (HH2_RFM_Systems), code + 256 x argument
+# The UH-1H Overhaul's operation codes, code + 256 x argument: HH2_RFM_Systems 1-17, armament (HH2_Arm, hub 2.7) 18-21.
+# 22 (the mod's cold-start tutorial) is never sent from a panel.
+OP_CODES = range(1, 22)
 OP_SET, OP_CLEAR, OP_THROTTLE = 2, 3, 10
-HELD_BITS = (17, 18)                # IDLE REL, START: held while pressed; released if the screen goes away
+OP_ARM_MOMENT = 21                  # HH2_Arm.OP_MOMENT: 3 / 4 RIPPLE FIRE held / let go, 5 / 6 lamps TEST held / let go
+# Controls held while pressed, released if the screen goes away: press operation -> release operation
+HELD = {OP_SET + 256 * 17: OP_CLEAR + 256 * 17,                 # IDLE REL
+        OP_SET + 256 * 18: OP_CLEAR + 256 * 18,                 # START
+        OP_ARM_MOMENT + 256 * 3: OP_ARM_MOMENT + 256 * 4,       # M130 RIPPLE FIRE
+        OP_ARM_MOMENT + 256 * 5: OP_ARM_MOMENT + 256 * 6}       # armament lamps TEST
 OP_MAX_AGE = 2.5                    # an operation the game has not collected by then is dropped (no late surprises)
-HELD_MAX = 60.0                     # a START / IDLE REL still held after this is let go by the hub
+HELD_MAX = 60.0                     # a held control still held after this is let go by the hub
 
 
 def clean_cockpit(c):
@@ -401,7 +412,7 @@ def clean_cockpit(c):
     if not isinstance(c, dict):
         return None
     out = {"ac": str(c.get("ac", ""))[:12]}
-    for k in ("sw", "sw2", "sw3", "thr", "n1", "egt"):
+    for k in ("sw", "sw2", "sw3", "thr", "n1", "egt", "arm", "arm2"):
         v = c.get(k)
         if isinstance(v, int) and not isinstance(v, bool) and -1 <= v < (1 << 31):
             out[k] = v
@@ -433,6 +444,8 @@ def queue_ops(did, ops):
         clean.append(o)
     now = time.time()
     with STATE.cond:
+        if STATE.uh1 == 0 and now - STATE.game_time <= 5:
+            raise ValueError("this server has no UH-1H Overhaul")
         if did not in STATE.touch or now - STATE.game_time > 5:
             raise ValueError("cockpit panels are not switched on for this screen in the game")
         if now - STATE.cockpit_time > 3:
@@ -441,32 +454,31 @@ def queue_ops(did, ops):
             code, arg = o & 255, o >> 8
             if code == OP_THROTTLE:      # the twist grip: only the newest position counts
                 STATE.ops = [(t, q) for t, q in STATE.ops if q & 255 != OP_THROTTLE]
-            if code in (OP_SET, OP_CLEAR) and arg in HELD_BITS:
-                if code == OP_SET:
-                    STATE.held[arg] = (did, now)
-                else:
-                    STATE.held.pop(arg, None)
+            if o in HELD:                # pressed: the hub lets go for this screen if it goes away
+                STATE.held[HELD[o]] = (did, now)
+            elif o in STATE.held:        # let go
+                STATE.held.pop(o, None)
             STATE.ops.append((now, o))
         del STATE.ops[:-32]
 
 
 def release_held(did):
-    """A screen went away (stream closed): let go of anything it was holding (START, IDLE REL)."""
+    """A screen went away (stream closed): let go of anything it was holding (START, IDLE REL, RIPPLE, lamp TEST)."""
     with STATE.cond:
-        for b, (d, _t) in list(STATE.held.items()):
+        for rel, (d, _t) in list(STATE.held.items()):
             if d == did:
-                STATE.held.pop(b, None)
-                STATE.ops.append((time.time(), OP_CLEAR + 256 * b))
+                STATE.held.pop(rel, None)
+                STATE.ops.append((time.time(), rel))
 
 
 def take_ops():
     """The operations for the game's reply (oldest first), and empties the queue."""
     now = time.time()
     with STATE.cond:
-        for b, (_d, since) in list(STATE.held.items()):
+        for rel, (_d, since) in list(STATE.held.items()):
             if now - since > HELD_MAX:
-                STATE.held.pop(b, None)
-                STATE.ops.append((now, OP_CLEAR + 256 * b))
+                STATE.held.pop(rel, None)
+                STATE.ops.append((now, rel))
         ops = [o for t, o in STATE.ops if now - t <= OP_MAX_AGE]
         STATE.ops = []
     return ops
@@ -539,9 +551,12 @@ def game_packet(keys, cfg, source):
     skip = [str(m) for m in cfg.get("skip_models") or [] if isinstance(m, str)]
     used = [i for i, _n, m in screen_list() if m not in skip]
     theme = clean_theme(cfg.get("theme"))
+    # hub 2.7 / RMWS v0.16: "uh1" 0 = the server has no UH-1H Overhaul: no PANEL page anywhere (older RMWS: no "uh1")
+    uh1 = cfg.get("uh1") if cfg.get("uh1") in (0, 1) and not isinstance(cfg.get("uh1"), bool) else None
     with STATE.cond:
         STATE.standby = used[screens:]
-        STATE.touch = touch_ids(cfg, used, screens)
+        STATE.touch = touch_ids(cfg, used, screens) if uh1 != 0 else []
+        STATE.uh1 = uh1
         STATE.game_time = now
         if theme:
             STATE.theme = theme
@@ -1511,6 +1526,8 @@ class Handler(SimpleHTTPRequestHandler):
                 cfg = body.pop("cfg", None)       # RMWS screen options passed on by CB98 MFD
                 source = "http " + self.client_address[0]
                 if body.get("src") == "RMWS":
+                    if "cockpit" in body:          # hub 2.7: as from the game itself (numbers only)
+                        body["cockpit"] = clean_cockpit(body.get("cockpit"))
                     game_packet(body, cfg, source)
                     MAPS.want(body.get("mapkey"))
                 else:

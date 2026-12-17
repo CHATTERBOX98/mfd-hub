@@ -4,7 +4,8 @@
 //   rpm tq tot fuel  wpn{name: text}  pos{x, z} (world metres, z = north)  contacts[{x, z, y, vx, vz, k}]
 //   mapkey (RMWS v0.14): the game's map; its picture (built by the hub from !RMWS mapcapture) is drawn under the MAP page
 //   cockpit (RMWS v0.15): the UH-1H's switches for the PANEL page (panel.js); snapshot "touch" lists the screens that
-//   show it (the game's "Touchscreen cockpit panels" option)
+//   show it (the game's "Touchscreen cockpit panels" option; hub 2.7: empty when the server has no UH-1H Overhaul,
+//   snapshot "uh1" 0). PANEL page OSB 7-10: OVHD, PED, COLL, ARM.
 //   snapshot "theme" (hub 2.6 / RMWS v0.15): the player's External screens colours. CONT gets a 5th set, GAME, which
 //   draws with them; a screen switches to GAME by itself when the player changes those colours in game.
 (function () {
@@ -569,7 +570,7 @@
   }
   function updateLabels() {
     for (let n = 1; n <= 20; n++) { const l = labelFor(n); if (osbEl[n].textContent !== l) osbEl[n].textContent = l; }
-    for (const n of [7, 8, 9]) osbEl[n].classList.toggle("active", page === "pnl" && !!window.RMWSPanel && RMWSPanel.isActiveOsb(n));
+    for (const n of [7, 8, 9, 10]) osbEl[n].classList.toggle("active", page === "pnl" && !!window.RMWSPanel && RMWSPanel.isActiveOsb(n));
   }
 
   document.querySelectorAll("[data-mus]").forEach((el) => el.addEventListener("pointerdown", (e) => {
