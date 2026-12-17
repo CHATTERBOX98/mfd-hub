@@ -16,6 +16,7 @@
   const displayId = params.get("d") || "";
   let display = null, config = null;
   let snap = { data: {}, age: null, packets: 0, uptime: 0 };
+  let hubVersion = null;       // hub 2.7.2: the hub version this page started with (a different one = the hub was updated)
   let music = null;            // from the hub: the music helper's status (null = hub has no music)
   let dim = null;              // brightness knob 0..1 bound to this screen (null = none)
   let received = performance.now(), rate = 0, lastPk = 0, lastRateT = performance.now();
@@ -746,6 +747,10 @@
     es.onmessage = (ev) => {
       try {
         snap = JSON.parse(ev.data); music = snap.music || null; received = performance.now(); $("offline").hidden = true;
+        if (typeof snap.version === "string") {
+          if (hubVersion === null) hubVersion = snap.version;
+          else if (snap.version !== hubVersion) { location.reload(); return; }   // updated hub: load its new pages
+        }
         const nd = typeof snap.dim === "number" ? snap.dim : null;
         if (nd !== dim) { dim = nd; applyLook(); }
         followGameTheme();

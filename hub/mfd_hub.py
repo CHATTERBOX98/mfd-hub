@@ -35,7 +35,7 @@ from urllib.parse import parse_qs, urlparse
 
 import mapcap
 
-VERSION = "2.7.1"
+VERSION = "2.7.2"
 IS_WIN = os.name == "nt"
 HERE = os.path.dirname(os.path.abspath(__file__))
 WEB_DIR = os.environ.get("MFD_WEB", os.path.join(HERE, "web"))
@@ -329,6 +329,7 @@ class State:
                 "touch": list(self.touch) if now - self.game_time < 5 else [],
                 "uh1": self.uh1 if now - self.game_time < 5 else None,
                 "theme": self.theme,
+                "version": VERSION,     # hub 2.7.2: open screens reload themselves when the hub is updated
             }
 
 
